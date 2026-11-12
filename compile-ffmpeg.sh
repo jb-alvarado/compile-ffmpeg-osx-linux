@@ -260,6 +260,8 @@ do_git() {
             compile="true"
         fi
     fi
+    [[ "$dependencies_updated" == "true" ]] && compile="true"
+    return 0
 }
 
 # get svn checkout, or update
@@ -350,6 +352,16 @@ has_static_archive() {
     '
 }
 
+# Record the installed release separately from the archive filename.
+# Missing stamps intentionally trigger one rebuild of pre-existing installations.
+has_dependency() {
+    local version="$1" archive="$2"
+    [[ "$dependencies_updated" != "true" ]] &&
+        has_static_archive "$LOCALDESTDIR/lib/$archive" &&
+        [[ -f "$LOCALDESTDIR/.build-versions/$archive" ]] &&
+        [[ "$(cat "$LOCALDESTDIR/.build-versions/$archive")" == "$version" ]]
+}
+
 # check if compiled file exist
 do_checkIfExist() {
     local packetName="$1"
@@ -373,6 +385,9 @@ do_checkIfExist() {
         fi
     else
         if has_static_archive "$LOCALDESTDIR/lib/$fileName"; then
+            mkdir -p "$LOCALDESTDIR/.build-versions" || exit 1
+            printf '%s\n' "$packetName" > "$LOCALDESTDIR/.build-versions/$fileName" || exit 1
+            dependencies_updated="true"
             echo -
             echo -------------------------------------------------
             echo "build $packetName done..."
@@ -448,40 +463,40 @@ buildLibs() {
 
     cd "$LOCALBUILDDIR" || exit
 
-    if [ -f "$LOCALDESTDIR/lib/libz.a" ]; then
+    if has_dependency "zlib-1.4" "libz.a"; then
         echo -------------------------------------------------
-        echo "zlib-1.3.2 is already compiled"
+        echo "zlib-1.4 is already compiled"
         echo -------------------------------------------------
     else
         echo -ne "\033]0;compile libz 64Bit\007"
 
-        do_curl "https://zlib.net/zlib-1.3.2.tar.gz"
+        do_curl "https://zlib.net/zlib-1.4.tar.gz"
 
-        ./configure --prefix="$LOCALDESTDIR" --static
+        ./configure --prefix="$LOCALDESTDIR" --static || exit 1
 
-        make -j "$cpuCount"
-        make install
+        make -j "$cpuCount" || exit 1
+        make install || exit 1
 
-        do_checkIfExist zlib-1.3.2 libz.a
+        do_checkIfExist zlib-1.4 libz.a
     fi
 
     cd "$LOCALBUILDDIR" || exit
 
-    if [ -f "$LOCALDESTDIR/lib/libiconv.a" ]; then
+    if has_dependency "libiconv-1.19.1" "libiconv.a"; then
         echo -------------------------------------------------
-        echo "libiconv-1.18 is already compiled"
+        echo "libiconv-1.19.1 is already compiled"
         echo -------------------------------------------------
     else
         echo -ne "\033]0;compile libiconv 64Bit\007"
 
-        do_curl "https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz"
+        do_curl "https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.19.1.tar.gz"
 
-        ./configure --prefix="$LOCALDESTDIR" --disable-shared
+        ./configure --prefix="$LOCALDESTDIR" --disable-shared || exit 1
 
-        make -j "$cpuCount"
-        make install
+        make -j "$cpuCount" || exit 1
+        make install || exit 1
 
-        do_checkIfExist libiconv-1.18 libiconv.a
+        do_checkIfExist libiconv-1.19.1 libiconv.a
     fi
 
     cd "$LOCALBUILDDIR" || exit
@@ -525,40 +540,40 @@ EOF
 
     cd "$LOCALBUILDDIR" || exit
 
-    if [ -f "$LOCALDESTDIR/lib/liblzma.a" ]; then
+    if has_dependency "xz-5.8.4" "liblzma.a"; then
         echo -------------------------------------------------
-        echo "xz-5.4.3 is already compiled"
+        echo "xz-5.8.4 is already compiled"
         echo -------------------------------------------------
     else
         echo -ne "\033]0;compile xz 64Bit\007"
 
-        do_curl "https://downloads.sourceforge.net/project/lzmautils/xz-5.4.3.tar.gz"
+        do_curl "https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz"
 
-        ./configure --prefix="$LOCALDESTDIR" --disable-shared
+        ./configure --prefix="$LOCALDESTDIR" --disable-shared || exit 1
 
-        make -j "$cpuCount"
-        make install
+        make -j "$cpuCount" || exit 1
+        make install || exit 1
 
-        do_checkIfExist xz-5.4.3 liblzma.a
+        do_checkIfExist xz-5.8.4 liblzma.a
     fi
 
     cd "$LOCALBUILDDIR" || exit
 
-    if [ -f "$LOCALDESTDIR/lib/libpng.a" ]; then
+    if has_dependency "libpng-1.6.59" "libpng.a"; then
         echo -------------------------------------------------
-        echo "libpng-1.6.48 is already compiled"
+        echo "libpng-1.6.59 is already compiled"
         echo -------------------------------------------------
     else
         echo -ne "\033]0;compile libpng 64Bit\007"
 
-        do_curl "http://prdownloads.sourceforge.net/libpng/libpng-1.6.48.tar.gz"
+        do_curl "https://prdownloads.sourceforge.net/libpng/libpng-1.6.59.tar.gz"
 
-        ./configure --prefix="$LOCALDESTDIR" --disable-shared
+        ./configure --prefix="$LOCALDESTDIR" --disable-shared || exit 1
 
-        make -j "$cpuCount"
-        make install
+        make -j "$cpuCount" || exit 1
+        make install || exit 1
 
-        do_checkIfExist libpng-1.6.48 libpng.a
+        do_checkIfExist libpng-1.6.59 libpng.a
     fi
 
     cd "$LOCALBUILDDIR" || exit
@@ -593,61 +608,61 @@ EOF
     cd "$LOCALBUILDDIR" || exit
 
     if [[ " ${FFMPEG_LIBS[@]} " =~ "--enable-libfreetype" ]]; then
-        if [ -f "$LOCALDESTDIR/lib/libexpat.a" ]; then
+        if has_dependency "expat-2.10.0" "libexpat.a"; then
             echo -------------------------------------------------
-            echo "expat2.7.1 is already compiled"
+            echo "expat2.10.0 is already compiled"
             echo -------------------------------------------------
         else
             echo -ne "\033]0;compile expat 64Bit\007"
 
-            do_curl "https://github.com/libexpat/libexpat/releases/download/R_2_7_1/expat-2.7.1.tar.bz2"
+            do_curl "https://github.com/libexpat/libexpat/releases/download/R_2_10_0/expat-2.10.0.tar.bz2"
 
-            ./configure --prefix="$LOCALDESTDIR" --enable-shared=no --without-docbook
+            ./configure --prefix="$LOCALDESTDIR" --enable-shared=no --without-docbook || exit 1
 
-            make -j "$cpuCount"
-            make install
+            make -j "$cpuCount" || exit 1
+            make install || exit 1
 
-            do_checkIfExist expat-2.7.1 libexpat.a
+            do_checkIfExist expat-2.10.0 libexpat.a
         fi
 
         cd "$LOCALBUILDDIR" || exit
 
-        if [ -f "$LOCALDESTDIR/lib/libbrotlienc.a" ]; then
+        if has_dependency "brotli-1.2.1" "libbrotlienc.a"; then
             echo -------------------------------------------------
-            echo " brotli-1.1.0 is already compiled"
+            echo " brotli-1.2.1 is already compiled"
             echo -------------------------------------------------
         else
             echo -ne "\033]0;compile  brotli\007"
 
-            do_curl "https://github.com/google/brotli/archive/refs/tags/v1.1.0.tar.gz" brotli-1.1.0.tar.gz
+            do_curl "https://github.com/google/brotli/archive/refs/tags/v1.2.1.tar.gz" brotli-1.2.1.tar.gz
 
             mkdir build
             cd build
 
-            cmake .. -DCMAKE_INSTALL_PREFIX="$LOCALDESTDIR" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_BINDIR="bin" -DCMAKE_INSTALL_LIBDIR="lib" -DCMAKE_INSTALL_INCLUDEDIR="include"
+            cmake .. -DCMAKE_INSTALL_PREFIX="$LOCALDESTDIR" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_BINDIR="bin" -DCMAKE_INSTALL_LIBDIR="lib" -DCMAKE_INSTALL_INCLUDEDIR="include" || exit 1
 
-            make -j "$cpuCount"
-            make install
+            make -j "$cpuCount" || exit 1
+            make install || exit 1
 
-            do_checkIfExist brotli-1.1.0 libbrotlienc.a
+            do_checkIfExist brotli-1.2.1 libbrotlienc.a
         fi
 
         cd "$LOCALBUILDDIR" || exit
 
-        if has_static_archive "$LOCALDESTDIR/lib/libfreetype.a"; then
+        if has_dependency "freetype-2.15.0" "libfreetype.a"; then
             echo -------------------------------------------------
-            echo "freetype-2.13.3 is already compiled"
+            echo "freetype-2.15.0 is already compiled"
             echo -------------------------------------------------
         else
             echo -ne "\033]0;compile freetype\007"
 
-            do_curl "https://sourceforge.net/projects/freetype/files/freetype2/2.13.3/freetype-2.13.3.tar.gz"
+            do_curl "https://sourceforge.net/projects/freetype/files/freetype2/2.15.0/freetype-2.15.0.tar.gz"
 
             ./configure --prefix="$LOCALDESTDIR" --disable-shared --with-harfbuzz=no || exit 1
             make -j "$cpuCount" || exit 1
             make install || exit 1
 
-            do_checkIfExist freetype-2.13.3 libfreetype.a
+            do_checkIfExist freetype-2.15.0 libfreetype.a
 
             $sd -ri "s/(Libs\:.*)/\1 -lpng16 -lbz2 -lz/g" "$LOCALDESTDIR/lib/pkgconfig/freetype2.pc"
         fi
@@ -655,14 +670,14 @@ EOF
 
     cd "$LOCALBUILDDIR" || exit
     if [[ " ${FFMPEG_LIBS[@]} " =~ "--enable-libfontconfig" ]]; then
-        if has_static_archive "$LOCALDESTDIR/lib/libfontconfig.a" && [[ -x "$LOCALDESTDIR/bin/fc-cache" ]]; then
+        if has_dependency "fontconfig-2.18.3" "libfontconfig.a" && [[ -x "$LOCALDESTDIR/bin/fc-cache" ]]; then
             echo -------------------------------------------------
-            echo "fontconfig-2.16.0 is already compiled"
+            echo "fontconfig-2.18.3 is already compiled"
             echo -------------------------------------------------
         else
             echo -ne "\033]0;compile fontconfig\007"
 
-            do_curl "https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.16.0.tar.xz"
+            do_curl "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.3/fontconfig-2.18.3.tar.xz"
 
             # pkg-config's private dependencies are needed for static FreeType
             # (e.g. libbrotlidec requires libbrotlicommon). Environment variables
@@ -676,7 +691,7 @@ EOF
             make -j "$cpuCount" || exit 1
             make install || exit 1
 
-            do_checkIfExist fontconfig-2.16.0 libfontconfig.a
+            do_checkIfExist fontconfig-2.18.3 libfontconfig.a
 
             # on linux fontconfig.pc is not copyed
             [[ ! -f "$LOCALDESTDIR/lib/pkgconfig/fontconfig.pc" ]] && cp fontconfig.pc "$LOCALDESTDIR/lib/pkgconfig/"
@@ -690,21 +705,24 @@ EOF
     if [[ " ${FFMPEG_LIBS[@]} " =~ "--enable-libharfbuzz" ]]; then
         do_git "https://github.com/harfbuzz/harfbuzz.git" harfbuzz-git
 
-        if [[ $compile == "true" ]] || ! has_static_archive "$LOCALDESTDIR/lib/libharfbuzz.a"; then
+        if [[ $compile == "true" ]] || ! has_dependency "harfbuzz-ffmpeg-minimal-v1" "libharfbuzz.a"; then
             local -a meson_reset
             meson_reset=()
             [[ -f build/meson-private/coredata.dat ]] && meson_reset=(--wipe)
             mkdir -p build
             cd build || exit 1
 
-            meson setup "${meson_reset[@]}" --buildtype=release --prefer-static --default-library=static --prefix "$LOCALDESTDIR" --libdir="$LOCALDESTDIR/lib" .. || exit 1
+            meson setup "${meson_reset[@]}" --buildtype=release --prefer-static --default-library=static \
+                -Dauto_features=disabled -Dfreetype=enabled -Dglib=disabled -Dgobject=disabled \
+                -Dutilities=disabled -Dtests=disabled -Ddocs=disabled \
+                --prefix "$LOCALDESTDIR" --libdir="$LOCALDESTDIR/lib" .. || exit 1
 
             ninja -j "$cpuCount" || exit 1
             ninja install || exit 1
 
-            do_checkIfExist harfbuzz-git libharfbuzz.a
+            do_checkIfExist harfbuzz-ffmpeg-minimal-v1 libharfbuzz.a
 
-            $sd -ri "s/(Libs\:.*)/\1 -lstdc++/g" "$LOCALDESTDIR/lib/pkgconfig/harfbuzz.pc"
+            # HarfBuzz does not require libstdc++; preserve upstream link metadata.
         else
             echo -------------------------------------------------
             echo "harfbuzz is already up to date"
@@ -714,28 +732,26 @@ EOF
 
     cd "$LOCALBUILDDIR" || exit
 
-    if [ -f "$LOCALDESTDIR/lib/libxml2.a" ]; then
+    if has_dependency "libxml2-2.15.4" "libxml2.a"; then
         echo -------------------------------------------------
-        echo "libxml2-2.14.3 is already compiled"
+        echo "libxml2-2.15.4 is already compiled"
         echo -------------------------------------------------
     else
         echo -ne "\033]0;compile libxml2\007"
 
-        do_curl "https://github.com/GNOME/libxml2/archive/refs/tags/v2.14.3.tar.gz" "libxml2-2.14.3.tar.gz"
+        do_curl "https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz" "libxml2-2.15.4.tar.xz"
 
         if [[ ! -f ./configure ]]; then
-                ./autogen.sh
-            else
-                make uninstall
-                make clean
-            fi
+            ./autogen.sh || exit 1
+        fi
 
-        ./configure --prefix="$LOCALDESTDIR" --disable-shared --enable-static --with-iconv=no --with-python=no
+        ./configure --prefix="$LOCALDESTDIR" --disable-shared --enable-static --with-iconv=no --with-python=no || exit 1
 
-        make -j "$cpuCount"
-        make install
+        make clean || exit 1
+        make -j "$cpuCount" || exit 1
+        make install || exit 1
 
-        do_checkIfExist libxml2-2.14.3 libxml2.a
+        do_checkIfExist libxml2-2.15.4 libxml2.a
     fi
 
     cd "$LOCALBUILDDIR" || exit
@@ -826,13 +842,15 @@ EOF
     cd "$LOCALBUILDDIR" || exit
 
     if [[ " ${FFMPEG_LIBS[@]} " =~ "--enable-openssl" ]] || [[ " ${FFMPEG_LIBS[@]} " =~ "--enable-libsrt" ]]; then
-        if [ -f "$LOCALDESTDIR/lib/libssl.a" ]; then
+        if has_dependency "openssl-3.5.9" "libssl.a"; then
             echo -------------------------------------------------
-            echo "openssl-3.5.0 is already compiled"
+            echo "openssl-3.5.9 is already compiled"
             echo -------------------------------------------------
         else
             echo -ne "\033]0;compile openssl 64Bit\007"
 
+            local -a openssl_link_flags
+            openssl_link_flags=()
             if [[ "$system" == "Darwin" ]]; then
                 case "$host_arch" in
                     arm64) target="darwin64-arm64-cc" ;;
@@ -844,16 +862,20 @@ EOF
                 esac
             else
                 target="linux-x86_64"
+                openssl_link_flags=(-static)
             fi
 
-            do_curl "https://github.com/openssl/openssl/releases/download/openssl-3.5.0/openssl-3.5.0.tar.gz"
+            do_curl "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz"
 
-            ./Configure --prefix=$LOCALDESTDIR --openssldir=$LOCALDESTDIR $target --libdir="$LOCALDESTDIR/lib" no-shared no-docs zlib -static -mtune=$tune $osExtra
+            # no-shared builds libssl/libcrypto as archives. macOS cannot link
+            # its system runtime fully statically (and does not provide crt0.o).
+            ./Configure --prefix="$LOCALDESTDIR" --openssldir="$LOCALDESTDIR" "$target" --libdir="$LOCALDESTDIR/lib" \
+                no-shared no-docs zlib "${openssl_link_flags[@]}" -mtune=$tune $osExtra || exit 1
 
-            make depend all
-            make install_sw
+            make depend all || exit 1
+            make install_sw || exit 1
 
-            do_checkIfExist openssl-3.5.0 libssl.a
+            do_checkIfExist openssl-3.5.9 libssl.a
         fi
     fi
 
@@ -971,21 +993,24 @@ EOF
     echo "-------------------------------------------------------------------------------"
 
     if [[ " ${FFMPEG_LIBS[@]} " =~ "--enable-libmp3lame" ]]; then
-        if [ -f "$LOCALDESTDIR/lib/libmp3lame.a" ]; then
+        if has_dependency "lame-4.0" "libmp3lame.a"; then
             echo -------------------------------------------------
-            echo "lame-3.100 is already compiled"
+            echo "lame-4.0 is already compiled"
             echo -------------------------------------------------
         else
             echo -ne "\033]0;compile lame\007"
 
-            do_curl "https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz" lame-3.100.tar.gz
+            do_curl "https://downloads.sourceforge.net/project/lame/lame/4.0/lame-4.0.tar.gz" lame-4.0.tar.gz
 
-            ./configure --prefix="$LOCALDESTDIR" --enable-expopt=full --enable-shared=no
+            # FFmpeg uses the encoder library and provides its own MP3 decoder.
+            # LAME 4 enables an external mpg123 decoder by default.
+            ./configure --prefix="$LOCALDESTDIR" --enable-expopt=full --enable-shared=no \
+                --disable-decoder --disable-frontend || exit 1
 
-            make -j "$cpuCount"
-            make install
+            make -j "$cpuCount" || exit 1
+            make install || exit 1
 
-            do_checkIfExist lame-3.100 libmp3lame.a
+            do_checkIfExist lame-4.0 libmp3lame.a
         fi
     fi
 
@@ -1066,21 +1091,21 @@ EOF
     cd "$LOCALBUILDDIR" || exit
 
     if [[ " ${FFMPEG_LIBS[@]} " =~ "--enable-libopus" ]]; then
-        if [ -f "$LOCALDESTDIR/lib/libopus.a" ]; then
+        if has_dependency "opus-1.6.1" "libopus.a"; then
             echo -------------------------------------------------
-            echo "opus-1.6 is already compiled"
+            echo "opus-1.6.1 is already compiled"
             echo -------------------------------------------------
         else
             echo -ne "\033]0;compile opus\007"
 
-            do_curl "https://downloads.xiph.org/releases/opus/opus-1.6.tar.gz"
+            do_curl "https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz"
 
-            ./configure --prefix="$LOCALDESTDIR" --enable-shared=no --enable-static --disable-doc
+            ./configure --prefix="$LOCALDESTDIR" --enable-shared=no --enable-static --disable-doc || exit 1
 
-            make -j "$cpuCount"
-            make install
+            make -j "$cpuCount" || exit 1
+            make install || exit 1
 
-            do_checkIfExist opus-1.6 libopus.a
+            do_checkIfExist opus-1.6.1 libopus.a
         fi
     fi
 
